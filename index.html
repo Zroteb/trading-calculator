@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculadora Trading</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #f5f5f5; padding: 16px; color: #1a1a1a; }
+    h1 { font-size: 18px; font-weight: 600; margin-bottom: 16px; color: #1a1a1a; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 13px; color: #666; }
+    .field input { width: 100%; padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; background: #fff; }
+    .field input:focus { outline: none; border-color: #4a90e2; }
+    .resultado { border-radius: 12px; border: 1px solid #e0e0e0; padding: 16px; margin-top: 4px; background: #fff; display: none; }
+    .res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .res-card { border-radius: 8px; padding: 12px; background: #f8f8f8; border: 1px solid #ececec; }
+    .res-card .label { font-size: 12px; color: #888; margin-bottom: 4px; }
+    .res-card .valor { font-size: 20px; font-weight: 600; color: #1a1a1a; }
+    .res-card .sub { font-size: 11px; color: #aaa; margin-top: 3px; }
+    .decision { border-radius: 8px; padding: 12px 14px; font-size: 14px; font-weight: 600; margin-bottom: 14px; }
+    .entrar { background: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7; }
+    .esperar { background: #fff8e1; color: #f57f17; border: 1px solid #ffe082; }
+    .no-entrar { background: #ffebee; color: #c62828; border: 1px solid #ef9a9a; }
+    .razon { font-size: 12px; margin-top: 6px; font-weight: 400; opacity: 0.85; }
+    .divider { border: none; border-top: 1px solid #eee; margin: 12px 0; }
+    .info-row { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; border-bottom: 1px solid #f0f0f0; }
+    .info-row:last-child { border-bottom: none; }
+    .info-row span:first-child { color: #888; }
+    .info-row span:last-child { font-weight: 600; }
+    .oculto { display: none; }
+    @media (max-width: 380px) { .grid2 { grid-template-columns: 1fr; } .res-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <h1>Calculadora de operaciones</h1>
+
+  <div class="grid2">
+    <div class="field">
+      <label>Capital total (€)</label>
+      <input type="number" id="capital" placeholder="10000" inputmode="decimal" oninput="calcular()">
+    </div>
+    <div class="field">
+      <label>Precio señal ($)</label>
+      <input type="number" id="precio_senal" placeholder="193.98" inputmode="decimal" oninput="calcular()">
+    </div>
+    <div class="field">
+      <label>MA20 ($)</label>
+      <input type="number" id="ma20" placeholder="174.00" inputmode="decimal" oninput="calcular()">
+    </div>
+    <div class="field">
+      <label>Precio apertura ($)</label>
+      <input type="number" id="precio_apertura" placeholder="196.50" inputmode="decimal" oninput="calcular()">
+    </div>
+  </div>
+
+  <div id="resultado" class="resultado">
+    <div id="decision" class="decision"></div>
+    <div id="datos_operacion" class="oculto">
+      <div class="res-grid">
+        <div class="res-card">
+          <div class="label">Capital a invertir</div>
+          <div class="valor" id="capital_invertir">-</div>
+          <div class="sub">33% del capital total</div>
+        </div>
+        <div class="res-card">
+          <div class="label">Stop loss</div>
+          <div class="valor" id="stop_loss">-</div>
+          <div class="sub">Cierra si cae bajo MA20</div>
+        </div>
+        <div class="res-card">
+          <div class="label">Acciones a comprar</div>
+          <div class="valor" id="num_acciones">-</div>
+          <div class="sub" id="acciones_sub">-</div>
+        </div>
+        <div class="res-card">
+          <div class="label">Perdida maxima</div>
+          <div class="valor" id="perdida_max">-</div>
+          <div class="sub" id="perdida_pct">-</div>
+        </div>
+      </div>
+      <hr class="divider">
+      <div class="info-row"><span>Precio de entrada</span><span id="inf_entrada">-</span></div>
+      <div class="info-row"><span>Desviacion vs señal</span><span id="inf_desviacion">-</span></div>
+      <div class="info-row"><span>MA20 (stop loss)</span><span id="inf_ma20">-</span></div>
+      <div class="info-row"><span>Distancia al stop</span><span id="inf_distancia">-</span></div>
+    </div>
+  </div>
+
+  <script>
+    function calcular() {
+      const capital = parseFloat(document.getElementById('capital').value);
+      const precioSenal = parseFloat(document.getElementById('precio_senal').value);
+      const ma20 = parseFloat(document.getElementById('ma20').value);
+      const precioApertura = parseFloat(document.getElementById('precio_apertura').value);
+
+      if (!capital || !precioSenal || !ma20 || !precioApertura) {
+        document.getElementById('resultado').style.display = 'none';
+        return;
+      }
+
+      document.getElementById('resultado').style.display = 'block';
+
+      const desviacion = ((precioApertura - precioSenal) / precioSenal) * 100;
+      const capitalInvertir = Math.round(capital * 0.33);
+      const stopLoss = ma20;
+      const distanciaStop = ((precioApertura - stopLoss) / precioApertura) * 100;
+      const numAcciones = Math.floor(capitalInvertir / precioApertura);
+      const capitalReal = numAcciones * precioApertura;
+      const perdidaMax = numAcciones * (precioApertura - stopLoss);
+      const perdidaPct = (perdidaMax / capitalInvertir) * 100;
+
+      const decision = document.getElementById('decision');
+      const datosOp = document.getElementById('datos_operacion');
+
+      if (precioApertura < ma20) {
+        decision.className = 'decision no-entrar';
+        decision.innerHTML = '❌ No entrar — precio bajo la MA20<div class="razon">El precio de apertura cayo bajo la MA20. Senal invalidada.</div>';
+        datosOp.className = 'oculto';
+      } else if (desviacion > 2) {
+        decision.className = 'decision esperar';
+        decision.innerHTML = '⚠️ Esperar — gap alcista demasiado grande (+' + desviacion.toFixed(1) + '%)<div class="razon">El precio abrio mas de un 2% sobre la senal. Espera a que corrija o entra manana.</div>';
+        datosOp.className = 'oculto';
+      } else if (desviacion < -2) {
+        decision.className = 'decision esperar';
+        decision.innerHTML = '⚠️ Precaucion — gap bajista (-' + Math.abs(desviacion).toFixed(1) + '%)<div class="razon">Confirma que el precio sigue sobre la MA20 antes de entrar.</div>';
+        datosOp.className = '';
+      } else {
+        decision.className = 'decision entrar';
+        decision.innerHTML = '✅ Entrar — precio en rango aceptable (' + (desviacion >= 0 ? '+' : '') + desviacion.toFixed(1) + '%)<div class="razon">El precio esta dentro del rango aceptable respecto a la senal.</div>';
+        datosOp.className = '';
+      }
+
+      document.getElementById('capital_invertir').textContent = capitalInvertir.toLocaleString() + '€';
+      document.getElementById('stop_loss').textContent = '$' + stopLoss.toFixed(2);
+      document.getElementById('num_acciones').textContent = numAcciones + ' acciones';
+      document.getElementById('acciones_sub').textContent = '$' + precioApertura.toFixed(2) + ' x ' + numAcciones + ' = ' + Math.round(capitalReal).toLocaleString() + '€';
+      document.getElementById('perdida_max').textContent = Math.round(perdidaMax).toLocaleString() + '€';
+      document.getElementById('perdida_pct').textContent = perdidaPct.toFixed(1) + '% del capital invertido';
+      document.getElementById('inf_entrada').textContent = '$' + precioApertura.toFixed(2);
+      document.getElementById('inf_desviacion').textContent = (desviacion >= 0 ? '+' : '') + desviacion.toFixed(2) + '%';
+      document.getElementById('inf_ma20').textContent = '$' + ma20.toFixed(2);
+      document.getElementById('inf_distancia').textContent = distanciaStop.toFixed(1) + '% hasta el stop';
+    }
+  </script>
+</body>
+</html>
